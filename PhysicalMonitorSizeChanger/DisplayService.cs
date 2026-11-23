@@ -29,6 +29,7 @@ public sealed record DisplayInfo(
     int HeightCm,
     int WidthPx,
     int HeightPx,
+    string ratioString,
     bool IsOverridden
 )
 {
@@ -190,6 +191,9 @@ public class DisplayService
             /* 7. 대각선 인치(1" = 2.54cm) 계산 => sqrt(w^2 + h^2) / 2.54 */
             double inches = Math.Round(Math.Sqrt(widthCm * widthCm + heightCm * heightCm) / 2.54, 1);
 
+            /* 8. UI에 사용될 비율 문자열 */
+            string ratioString = getRatioString(widthPx, heightPx);
+
             return new DisplayInfo(
                 registryAddress,
                 displayInstanceId,
@@ -200,6 +204,7 @@ public class DisplayService
                 heightCm,
                 widthPx,
                 heightPx,
+                ratioString,
                 isOverridden);
         }
         catch (Exception e)
@@ -466,5 +471,35 @@ public class DisplayService
         {
             Debug.WriteLine($"터치 키보드 프로세스 목록 읽어오는 중 오류 발생: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// 가로픽셀, 세로픽셀을 받아 UI에 사용될 비율 문자열을 만들어 만환한다.
+    /// </summary>
+    /// <param name="width">가로 픽셀</param>
+    /// <param name="height">세로 픽셀</param>
+    /// <returns></returns>
+    public static string getRatioString(int width, int height)
+    {
+        if (width <= 0 || height <= 0) return "-";
+
+        double decimalRatio = (double)width / height;
+
+        // 최대 공배수(gcd) 구하기
+        int a = width;
+        int b = height;
+        while (b != 0)
+        {
+            int tmp = b;
+            b = a % b;
+            a = tmp;
+        }
+        int gcd = Math.Max(1, a);
+
+        // 최대 공배수로 나눈 비율
+        int rw = width / gcd;
+        int rh = height / gcd;
+
+        return $"{rw}:{rh} ({decimalRatio:0.00}:1)";
     }
 }

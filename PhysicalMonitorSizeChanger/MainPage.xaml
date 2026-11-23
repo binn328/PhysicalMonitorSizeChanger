@@ -35,7 +35,7 @@
                         Spacing="12"
                         VerticalAlignment="Center">
                         <TextBlock
-                            Text="감지된 디스플레이"
+                            Text="감지된 모니터"
                             FontWeight="SemiBold"/>
                         <TextBlock
                             x:Name="TextBlockDetected"
@@ -83,7 +83,7 @@
                         <StackPanel Spacing="16">
                             <Grid>
                                 <TextBlock
-                                    Text="현재 디스플레이"
+                                    Text="현재 모니터"
                                     FontWeight="SemiBold"
                                     VerticalAlignment="Center"/>
                                 <Border
@@ -140,7 +140,7 @@
                                 FontWeight="SemiBold"/>
                             <StackPanel Spacing="2">
                                 <TextBlock
-                                    Text="크기 (인치)"
+                                    Text="레지스트리에 등록된 물리적 크기"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <StackPanel
@@ -156,7 +156,8 @@
                                         x:Name="TextBoxCurrentCm"
                                         Text="-"
                                         Margin="0, 0, 0, 4"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        VerticalAlignment="Bottom"/>
                                 </StackPanel>
                             </StackPanel>
                             <MenuFlyoutSeparator/>
@@ -175,7 +176,7 @@
                                 <TextBlock
                                     Grid.Row="0"
                                     Grid.Column="0"
-                                    Text="해상도"
+                                    Text="실제 해상도"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock
                                     x:Name="TextBlockCurrentResolution"
@@ -187,10 +188,10 @@
                                 <TextBlock
                                     Grid.Row="1"
                                     Grid.Column="0"
-                                    Text="상태 요약"
+                                    Text="실제 비율"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock
-                                    x:Name="TextBlockCurrentInfo"
+                                    x:Name="TextBlockRatio"
                                     Grid.Row="1"
                                     Grid.Column="1"
                                     Text="-"
@@ -218,7 +219,7 @@
                             </Grid.RowDefinitions>
                             <TextBlock
                                 Grid.Row="0"
-                                Text="적용할 모니터 크기"
+                                Text="적용할 물리적 크기 계산"
                                 FontWeight="SemiBold"/>
 
                             <!-- 프리셋 버튼 모음 -->
@@ -253,7 +254,7 @@
                                         HorizontalAlignment="Stretch"
                                         Content="12인치"
                                         Width="76"
-                                        Tag="11"
+                                        Tag="12"
                                         Click="OnPresetClick"/>
                                     <Button 
                                         Grid.Column="3"
@@ -305,28 +306,29 @@
                                 CornerRadius="6">
                                 <StackPanel Spacing="8">
                                     <TextBlock
-                                Text="계산된 크기 (인치)"
+                                Text="계산된 크기"
                                 FontSize="12"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                     <StackPanel Spacing="12" Orientation="Horizontal">
                                         <TextBlock
                                     x:Name="TextBlockPreviewInches"
-                                    Text="13.0 인치"
+                                    Text="- 인치"
                                     FontSize="26"
                                     FontWeight="Bold"
                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                         <TextBlock
                                     x:Name="TextBlockPreviewCm"
-                                    Text="29cm x 16cm"
+                                    Text="-"
                                     Margin="0, 0, 0, 4"
                                     FontWeight="SemiBold" 
                                     VerticalAlignment="Bottom"/>
                                     </StackPanel>
                                     <MenuFlyoutSeparator/>
                                     <TextBlock
-                                Text="레지스트리에 저장하기 위해 정수 cm로 반올림된 값입니다."
-                                FontSize="12"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                        Text="레지스트리에 저장하기 위해 정수 cm로 반올림된 값입니다."
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
                         </Grid>

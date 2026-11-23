@@ -37,4 +37,22 @@ public class DisplayServiceTests(ITestOutputHelper output)
 
         output.WriteLine(displayInfo.ToString());
     }
+
+    [Fact]
+    public void getRatioStringTest()
+    {
+        int width = 1920;
+        int height = 1080;
+        string result1 = DisplayService.getRatioString(width, height);
+
+        Assert.Equal("16:9 (1.78:1)", result1);
+        output.WriteLine(result1);
+
+        width = 1440;
+        height = 1080;
+        string result2 = DisplayService.getRatioString(width, height);
+
+        Assert.Equal("4:3 (1.33:1)", result2);
+        output.WriteLine(result2);
+    }
 }
