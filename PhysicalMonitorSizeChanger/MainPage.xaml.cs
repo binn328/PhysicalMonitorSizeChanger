@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.ApplicationModel.Resources;
 
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
@@ -11,6 +12,7 @@ namespace PhysicalMonitorSizeChanger
     /// </summary>
     public sealed partial class MainPage : Page
     {
+        private readonly ResourceLoader _res = new();
         public MainPage()
         {
             InitializeComponent();
@@ -25,16 +27,17 @@ namespace PhysicalMonitorSizeChanger
             var monitors = DisplayService.GetDisplayInfos();
             MonitorCombo.ItemsSource = monitors;
 
-            /* 모니터 없으면 비활성화 */
+            /* 모니터 있을 때만 활성화 */
             if (monitors.Count > 0)
             {
+                ButtonApply.IsEnabled = true;
                 MonitorCombo.SelectedIndex = 0;
-                TextBlockDetected.Text = $"{monitors.Count}개 감지됨";
+                TextBlockDetected.Text = String.Format(_res.GetString("DetectedMonitorCount"), monitors.Count);
             }
             else
             {
-                TextBlockDetected.Text = $"{monitors.Count}개 감지됨";
-                TextBoxMonitorName.Text = "Monitor Not Found";
+                TextBlockDetected.Text = String.Format(_res.GetString("DetectedMonitorCount"), monitors.Count);
+                TextBoxMonitorName.Text = _res.GetString("MonitorNotFound");
                 ButtonApply.IsEnabled = false;
                 ButtonRestore.IsEnabled = false;
             }
@@ -45,19 +48,14 @@ namespace PhysicalMonitorSizeChanger
             var monitor = SelectedMonitor;
             if (monitor is null) return;
 
-            string stateTag = monitor.IsOverridden ? "수정됨" : "기본값";
-            TextBlockStage.Text = stateTag;
-            TextBoxMonitorName.Text = $"{monitor.Name} ({monitor.HardwareId})";
-            TextBoxCurrentInches.Text = $"{monitor.Inches} 인치";
-            TextBoxCurrentCm.Text = $"{monitor.WidthCm}cm x {monitor.HeightCm}cm";
-            TextBlockCurrentResolution.Text = $"{monitor.WidthPx} x {monitor.HeightPx} px";
-            TextBlockRatio.Text = $"{monitor.ratioString}";
+            ButtonRestore.IsEnabled = monitor.IsOverridden;
 
-            TextBoxHardwareId.Text = $"{monitor.HardwareId}";
-            TextBoxInstanceId.Text = $"{monitor.InstanceId}";
-            TextBoxRegistryAddress.Text = $"{monitor.RegistryAddress}";
+            SetLeftBoxComponents(monitor);
 
-            NumberBoxTargetInches.Value = monitor.Inches;
+            SetBottomBoxComponents(monitor);
+
+            NumberBoxTargetInches.Value = Math.Round(monitor.Inches);
+            SetRightBoxComponents(monitor, NumberBoxTargetInches.Value);
         }
 
         private void OnPresetClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -70,49 +68,161 @@ namespace PhysicalMonitorSizeChanger
 
         private void OnTargetInchesChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
         {
+            double oldValue = args.OldValue;
+            double newValue = args.NewValue;
+
+            /* 공백 등 유효하지 않은 값이 온 경우 이전 값으로 되돌림. 이전값도 유효하지 않으면 8로 초기화 */
+            if (double.IsNaN(newValue))
+            {
+                sender.Value = double.IsNaN(oldValue) ? 8 : oldValue;
+            } else
+            {
+                sender.Value = Math.Round(newValue);
+            }
+
             DisplayInfo currentMonitor = SelectedMonitor;
             if (currentMonitor is null) return;
 
+            SetRightBoxComponents(currentMonitor, sender.Value);
+           
+        }
+
+        private void SetLeftBoxComponents(DisplayInfo monitor)
+        {
+            string stateTag = monitor.IsOverridden ? _res.GetString("State_Modified") : _res.GetString("State_Default");
+            TextBlockState.Text = stateTag;
+            TextBoxMonitorName.Text = $"{monitor.Name} ({monitor.HardwareId})";
+            TextBoxCurrentInches.Text = String.Format(_res.GetString("Inches"), monitor.Inches);
+            TextBoxCurrentCm.Text = $"{monitor.WidthCm}cm x {monitor.HeightCm}cm";
+            TextBlockCurrentResolution.Text = $"{monitor.WidthPx} x {monitor.HeightPx} px";
+            TextBlockRatio.Text = $"{monitor.ratioString}";
+        }
+
+        private void SetRightBoxComponents(DisplayInfo currentMonitor, double targetInches)
+        {
             int widthPx = currentMonitor.WidthPx;
             int heightPx = currentMonitor.HeightPx;
-            TargetSize size = DisplayService.GetTargetSize(sender.Value, widthPx, heightPx);
+            TargetSize size = DisplayService.GetTargetSize(targetInches, widthPx, heightPx);
 
-            TextBlockPreviewInches.Text = $"{size.Inches} 인치";
+            TextBlockPreviewInches.Text = String.Format(_res.GetString("Inches"), size.Inches);
             TextBlockPreviewCm.Text = $"{size.WidthCm}cm x {size.HeightCm}cm";
+
+            TextBlockCalculatedRatio.Text = DisplayService.getRatioString(size.WidthCm, size.HeightCm);
         }
 
-        private void UpdateStatusAndPreview() 
+        private void SetBottomBoxComponents(DisplayInfo monitor)
         {
-            var monitor = SelectedMonitor;
-            if (monitor is null) return;
-
-            string stateTag = monitor.IsOverridden ? "수정됨" : "기본값";
-            TextBoxMonitorName.Text = $"{monitor.Name} ({monitor.HardwareId})";
-                //$"현재크기: {monitor.Inches:0.0}인치 ({monitor.WidthCm}cm x {monitor.HeightCm}cm) | 상태: {stateTag}";
-
-            //double targetInches = double.IsNaN(TargetInchesBox.Value) ? 13.0 : TargetInchesBox.Value;
-            //var calc = DisplayService.GetTargetSize(targetInches, monitor.WidthPx, monitor.HeightPx);
-            //PreviewText.Text = $"변경될 크기 => {calc.Inches:0.0}인치";
+            TextBoxHardwareId.Text = $"{monitor.HardwareId}";
+            TextBoxInstanceId.Text = $"{monitor.InstanceId}";
+            TextBoxRegistryAddress.Text = $"{monitor.RegistryAddress}";
         }
-
 
         private void OnRefreshClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-
+            LoadMonitors();
         }
 
-        
-
-        
-
-        private void OnApplyClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        private async void OnApplyClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
+            var currentMonitor = SelectedMonitor;
+            if (currentMonitor is null) return;
 
+            var targetSize = DisplayService.GetTargetSize(
+                NumberBoxTargetInches.Value,
+                currentMonitor.WidthPx,
+                currentMonitor.HeightPx);
+
+            var dialog = new ContentDialog
+            {
+                Title = _res.GetString("dialogApply_Title"),
+                Content = String.Format(_res.GetString("dialogApply_Content"), currentMonitor.Name, targetSize.Inches, targetSize.WidthCm, targetSize.HeightCm),
+                PrimaryButtonText = _res.GetString("dialog_Ok"),
+                CloseButtonText = _res.GetString("dialog_Cancel"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = this.XamlRoot
+            };
+
+            var result = await dialog.ShowAsync();
+
+            if (result is ContentDialogResult.Primary)
+            {
+                bool success = DisplayService.ApplyEdid(
+                    currentMonitor.InstanceId, 
+                    targetSize.WidthCm, 
+                    targetSize.HeightCm);
+
+                if (success)
+                {
+                    var sucessDialog = new ContentDialog
+                    {
+                        Title = _res.GetString("dialog_Success"),
+                        Content = _res.GetString("dialogSuccess_Content"),
+                        CloseButtonText = _res.GetString("dialog_Ok"),
+                        XamlRoot = this.XamlRoot
+                    };
+                    await sucessDialog.ShowAsync();
+                    LoadMonitors();
+                } else
+                {
+                    var errorDialog = new ContentDialog
+                    {
+                        Title = _res.GetString("dialog_Fail"),
+                        Content = _res.GetString("dialogFail_Content"),
+                        CloseButtonText = _res.GetString("dialog_Ok"),
+                        XamlRoot = this.XamlRoot
+                    };
+                    await errorDialog.ShowAsync();
+                }
+            }
         }
 
-        private void OnRestoreClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        private async void OnRestoreClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
+            var currentMonitor = SelectedMonitor;
+            if (currentMonitor is null) return;
+            if (!currentMonitor.IsOverridden) return;
 
+            var dialog = new ContentDialog
+            {
+                Title = _res.GetString("dialogRestore_Title"),
+                Content = String.Format(_res.GetString("dialogRestore_Content"), currentMonitor.Name),
+                PrimaryButtonText = _res.GetString("dialog_Ok"),
+                CloseButtonText = _res.GetString("dialog_Cancel"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = this.XamlRoot
+            };
+
+            var result = await dialog.ShowAsync();
+
+            if (result is ContentDialogResult.Primary)
+            {
+                string instanceId = currentMonitor.InstanceId;
+                bool success = DisplayService.RestoreEdid(instanceId);
+                if (success)
+                {
+                    var sucessDialog = new ContentDialog
+                    {
+                        Title = _res.GetString("dialog_Success"),
+                        Content = _res.GetString("dialogSuccess_Content"),
+                        CloseButtonText = _res.GetString("dialog_Ok"),
+                        XamlRoot = this.XamlRoot
+                    };
+                    await sucessDialog.ShowAsync();
+                    LoadMonitors();
+                } else
+                {
+                    var errorDialog = new ContentDialog
+                    {
+                        Title = _res.GetString("dialog_Fail"),
+                        Content = _res.GetString("dialogFail_Content"),
+                        CloseButtonText = _res.GetString("dialog_Ok"),
+                        XamlRoot = this.XamlRoot
+                    };
+                    await errorDialog.ShowAsync();
+                }
+            }
+
+            
         }
     }
 }

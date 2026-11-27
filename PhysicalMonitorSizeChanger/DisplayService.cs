@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Diagnostics;
 using Windows.Win32;
 using Windows.Win32.Graphics.Gdi;
+using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace PhysicalMonitorSizeChanger;
 
@@ -33,9 +34,16 @@ public sealed record DisplayInfo(
     bool IsOverridden
 )
 {
-    public string DisplayLabel =>
-        $"{Name} [{HardwareId}] ({Inches:0.0}\" / {WidthCm}×{HeightCm}cm)" +
-        (IsOverridden ? " [수정됨]" : "");
+    public string DisplayLabel
+    {
+        get
+        {
+            ResourceLoader _res = new();
+            string modified = _res.GetString("State_Modified");
+            return $"{Name} [{HardwareId}] ({Inches:0.0}\" / {WidthCm}×{HeightCm}cm)" +
+            (IsOverridden ? $" [{modified}]" : ""); ;
+        }
+    }
 }
 
 /// <summary>
@@ -96,7 +104,10 @@ public class DisplayService
                 if (parts.Length < 3) continue;
 
                 string registryAddress = $@"{parts[1]}\{parts[2]}";
-                list.Add(registryAddress);
+                if (!list.Contains(registryAddress))
+                {
+                    list.Add(registryAddress);
+                }
             }
         }
         return list;
@@ -354,20 +365,29 @@ public class DisplayService
             using var edidKey = Registry.LocalMachine.OpenSubKey(edidKeyAddress, writable: true);
             if (edidKey is null) return false;
 
-            /* 2. 백업해둔 EDID가 있으면 복원함 */
-            if (edidKey.GetValue("EDID_BACKUP") is byte[] backupEdid&& backupEdid.Length >= 128)
+            /* 2. 백업해둔 EDID 확인 */
+            if (edidKey.GetValue("EDID_BACKUP") is not byte[] backupEdid || backupEdid.Length < 128)
+                return false;
+
+            /* 3. Windows 커널이 원본 크기를 다시 메모리에 로드하도록 EDID_OVERRIDE\0 에 먼저 원본을 주입 */
             {
-                edidKey.SetValue("EDID", backupEdid, RegistryValueKind.Binary);
+                using var edidOverrideKey = edidKey.CreateSubKey("EDID_OVERRIDE");
+                byte[] block0 = new byte[128];
+                Array.Copy(backupEdid, 0, block0, 0, 128);
+                edidOverrideKey.SetValue("0", block0, RegistryValueKind.Binary);
             }
+            edidKey.SetValue("EDID", backupEdid, RegistryValueKind.Binary);
 
-            /* 3. EDID_OVERRIDE 하위 키 제거 
-             * throwOnMissingSubKey 옵션으로 키가 없어도 오류 안 던지게 함 */
-            edidKey.DeleteSubKeyTree("EDID_OVERRIDE", throwOnMissingSubKey: false);
-
-            /* 4. 모니터 드라이버 및 터치키보드 재시작 */
+            /* 4. 모니터 드라이버 및 터치키보드 재시작 (커널이 원본 EDID를 읽어 반영함) */
             RestartDisplayAndKeyboard(displayInstanceId);
+
+            /* 5. 커널 반영 직후 EDID_OVERRIDE 하위 키를 제거하고 원본 EDID를 최종 기록 */
+            edidKey.DeleteSubKeyTree("EDID_OVERRIDE", throwOnMissingSubKey: false);
+            edidKey.SetValue("EDID", backupEdid, RegistryValueKind.Binary);
+
             return true;
-        } catch (Exception e)
+        }
+        catch (Exception e)
         {
             Debug.WriteLine($"EDID 복구 중 오류 발생: {e.Message}");
             return false;

@@ -7,24 +7,25 @@
     xmlns:local="using:PhysicalMonitorSizeChanger"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
-    <Grid RowSpacing="10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+    <Grid Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ScrollViewer Grid.Row="0" Padding="36, 40, 36, 0">
+        <ScrollViewer Grid.Row="0" Padding="36, 0, 36, 0">
             <StackPanel
                 MaxWidth="980" 
                 Spacing="20"
-                HorizontalAlignment="Left">
+                HorizontalAlignment="Center">
                 <!--1. 상단 헤더 -->
                 <StackPanel Spacing="6">
                     <TextBlock
                         Text="Display Physical Size Changer"
                         FontSize="24"
-                        FontWeight="SemiBold"/>
+                        FontWeight="SemiBold"
+                        Margin="0, 40, 0, 0"/>
                     <TextBlock
-                        Text="디스플레이의 물리적 크기를 변경합니다."
+                        x:Uid="SubTitle"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                 </StackPanel>
 
@@ -35,11 +36,11 @@
                         Spacing="12"
                         VerticalAlignment="Center">
                         <TextBlock
-                            Text="감지된 모니터"
+                            x:Uid="DetectedMonitors"
                             FontWeight="SemiBold"/>
                         <TextBlock
+                            x:Uid="DetectingMonitors"
                             x:Name="TextBlockDetected"
-                            Text="감지 중..."
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>
 
@@ -59,8 +60,8 @@
 
                         <Button
                             Grid.Column="1"
+                            x:Uid="Refresh"
                             HorizontalAlignment="Stretch"
-                            Content="새로고침"
                             Click="OnRefreshClick"/>
                     </Grid>
                 </StackPanel>
@@ -81,28 +82,31 @@
                         BorderThickness="1"
                         CornerRadius="8">
                         <StackPanel Spacing="16">
-                            <Grid>
+                            <!-- 1. 카드 헤더 (우측과 동일하게 Height="28") -->
+                            <Grid Height="28">
                                 <TextBlock
-                                    Text="현재 모니터"
+                                    x:Uid="CurrentMonitor"
                                     FontWeight="SemiBold"
                                     VerticalAlignment="Center"/>
                                 <Border
                                     HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
                                     Padding="10,4"
                                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="4">
                                     <TextBlock
-                                        x:Name="TextBlockStage"
-                                        Text="기본값"
+                                        x:Name="TextBlockState"
                                         FontSize="12"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 </Border>
                             </Grid>
 
-                            <!-- 모니터 그래픽 -->
+                            <!-- 2. 상단 영역: 모니터 그래픽 (우측 상단과 동일하게 Height="124") -->
                             <StackPanel
+                                Height="124"
+                                VerticalAlignment="Center"
                                 HorizontalAlignment="Center"
-                                Margin="0, 8, 0, 4">
+                                Padding="0, 8, 0, 0">
                                 <Border
                                     Width="154"
                                     Height="94"
@@ -132,7 +136,7 @@
                                     Background="{ThemeResource ControlStrongStrokeColorDefaultBrush}"/>
                             </StackPanel>
 
-                            <!-- 모니터 이름, 인치 -->
+                            <!-- 3. 모니터 이름, 인치 -->
                             <TextBlock
                                 x:Name="TextBoxMonitorName"
                                 Text="-"
@@ -140,7 +144,7 @@
                                 FontWeight="SemiBold"/>
                             <StackPanel Spacing="2">
                                 <TextBlock
-                                    Text="레지스트리에 등록된 물리적 크기"
+                                    x:Uid="PhysicalSizeInRegistry"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <StackPanel
@@ -162,7 +166,7 @@
                             </StackPanel>
                             <MenuFlyoutSeparator/>
 
-                            <!-- 해상도 정보 -->
+                            <!-- 4. 해상도 정보 -->
                             <Grid RowSpacing="10">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
@@ -176,7 +180,7 @@
                                 <TextBlock
                                     Grid.Row="0"
                                     Grid.Column="0"
-                                    Text="실제 해상도"
+                                    x:Uid="ActualResolution"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock
                                     x:Name="TextBlockCurrentResolution"
@@ -188,7 +192,7 @@
                                 <TextBlock
                                     Grid.Row="1"
                                     Grid.Column="0"
-                                    Text="실제 비율"
+                                    x:Uid="ActualRatio"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock
                                     x:Name="TextBlockRatio"
@@ -208,144 +212,158 @@
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         CornerRadius="8">
-                        <Grid RowSpacing="16">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock
-                                Grid.Row="0"
-                                Text="적용할 물리적 크기 계산"
-                                FontWeight="SemiBold"/>
-
-                            <!-- 프리셋 버튼 모음 -->
-                            <StackPanel Spacing="8" Grid.Row="1">
+                        <StackPanel Spacing="16">
+                            <!-- 1. 카드 헤더 (좌측과 동일하게 Height="28") -->
+                            <Grid Height="28">
                                 <TextBlock
-                                    Text="프리셋"
-                                    FontSize="13"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Button 
-                                        Grid.Column="0"
-                                        HorizontalAlignment="Stretch"
-                                        Content="8인치"
-                                        Width="76"
-                                        Tag="8"
-                                        Click="OnPresetClick"/>
-                                    <Button 
-                                        Grid.Column="1"
-                                        HorizontalAlignment="Stretch"
-                                        Content="11인치"
-                                        Width="76"
-                                        Tag="11"
-                                        Click="OnPresetClick"/>
-                                    <Button 
-                                        Grid.Column="2"
-                                        HorizontalAlignment="Stretch"
-                                        Content="12인치"
-                                        Width="76"
-                                        Tag="12"
-                                        Click="OnPresetClick"/>
-                                    <Button 
-                                        Grid.Column="3"
-                                        HorizontalAlignment="Stretch"
-                                        Content="13인치"
-                                        Width="76"
-                                        Tag="13"
-                                        Click="OnPresetClick"/>
-                                </Grid>
-                            </StackPanel>
+                                    x:Uid="CalculatePhysicalSizeToApply"
+                                    FontWeight="SemiBold"
+                                    VerticalAlignment="Center"/>
+                            </Grid>
 
-                            <!-- 사용자 지정 -->
-                            <StackPanel 
-                                Grid.Row="2"
-                                Orientation="Horizontal"
-                                Spacing="12" 
-                                VerticalAlignment="Center">
-                                <TextBlock 
-                                    Text="Custom"
-                                    VerticalAlignment="Center"
-                                    Width="84"/>
-                                <NumberBox
-                                    x:Name="NumberBoxTargetInches"
-                                    Width="170"
-                                    Maximum="60"
-                                    Minimum="5"
-                                    SmallChange="0.5"
-                                    SpinButtonPlacementMode="Compact"
-                                    Value="13"
-                                    ValueChanged="OnTargetInchesChanged"/>
-                                <TextBlock
-                                    Text="인치"
-                                    VerticalAlignment="Center"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                            </StackPanel>
-
-                            <MenuFlyoutSeparator Grid.Row="3"/>
-                            <TextBlock
-                                Grid.Row="4"
-                                Text="환산 결과"
-                                FontSize="12"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                            <Border
-                                Grid.Row="5"
-                                Padding="20, 16"
-                                Background="{ThemeResource LayerFillColorAltBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="6">
+                            <!-- 2. 상단 영역: 프리셋 + 사용자 지정 (좌측 상단과 동일하게 Height="124") -->
+                            <StackPanel Height="124" Spacing="16">
+                                <!-- 프리셋 버튼 모음 -->
                                 <StackPanel Spacing="8">
                                     <TextBlock
-                                Text="계산된 크기"
-                                FontSize="12"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                    <StackPanel Spacing="12" Orientation="Horizontal">
-                                        <TextBlock
-                                    x:Name="TextBlockPreviewInches"
-                                    Text="- 인치"
-                                    FontSize="26"
-                                    FontWeight="Bold"
-                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
-                                        <TextBlock
-                                    x:Name="TextBlockPreviewCm"
-                                    Text="-"
-                                    Margin="0, 0, 0, 4"
-                                    FontWeight="SemiBold" 
-                                    VerticalAlignment="Bottom"/>
-                                    </StackPanel>
-                                    <MenuFlyoutSeparator/>
-                                    <TextBlock
-                                        Text="레지스트리에 저장하기 위해 정수 cm로 반올림된 값입니다."
-                                        FontSize="12"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        TextWrapping="Wrap"/>
+                                        x:Uid="Preset"
+                                        FontSize="13"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MinWidth="81"/>
+                                            <ColumnDefinition Width="*" MinWidth="81"/>
+                                            <ColumnDefinition Width="*" MinWidth="81"/>
+                                            <ColumnDefinition Width="*" MinWidth="81"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button 
+                                            Grid.Column="0"
+                                            HorizontalAlignment="Stretch"
+                                            x:Uid="Preset8"
+                                            Tag="8"
+                                            Click="OnPresetClick"/>
+                                        <Button 
+                                            Grid.Column="1"
+                                            HorizontalAlignment="Stretch"
+                                            x:Uid="Preset11"
+                                            Tag="11"
+                                            Click="OnPresetClick"/>
+                                        <Button 
+                                            Grid.Column="2"
+                                            HorizontalAlignment="Stretch"
+                                            x:Uid="Preset12"
+                                            Tag="12"
+                                            Click="OnPresetClick"/>
+                                        <Button 
+                                            Grid.Column="3"
+                                            HorizontalAlignment="Stretch"
+                                            x:Uid="Preset13"
+                                            Tag="13"
+                                            Click="OnPresetClick"/>
+                                    </Grid>
                                 </StackPanel>
-                            </Border>
-                        </Grid>
+
+                                <!-- 사용자 지정 -->
+                                <StackPanel 
+                                    Orientation="Horizontal"
+                                    Spacing="12" 
+                                    VerticalAlignment="Center">
+                                    <TextBlock 
+                                        x:Uid="Custom"
+                                        VerticalAlignment="Center"
+                                        Width="84"/>
+                                    <NumberBox
+                                        x:Name="NumberBoxTargetInches"
+                                        Width="170"
+                                        Maximum="60"
+                                        Minimum="5"
+                                        SmallChange="1.0"
+                                        SpinButtonPlacementMode="Inline"
+                                        Value="13"
+                                        ValueChanged="OnTargetInchesChanged"/>
+                                    <TextBlock
+                                        x:Uid="Inch"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- 3. 계산 결과, 인치 (좌측 3번 영역과 1:1 대칭) -->
+                            <TextBlock
+                                x:Uid="CalculationResult"
+                                FontSize="16"
+                                FontWeight="SemiBold"/>
+                            <StackPanel Spacing="2">
+                                <TextBlock
+                                    x:Uid="SizeForCurrentRatio"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="12"
+                                    VerticalAlignment="Bottom">
+                                    <TextBlock
+                                        x:Name="TextBlockPreviewInches"
+                                        Text="-"
+                                        FontSize="26"
+                                        FontWeight="Bold"/>
+                                    <TextBlock
+                                        x:Name="TextBlockPreviewCm"
+                                        Text="-"
+                                        Margin="0, 0, 0, 4"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        VerticalAlignment="Bottom"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <MenuFlyoutSeparator/>
+
+                            <!-- 4. 하단 추가 정보 (좌측 4번 해상도 정보와 1:1 대칭) -->
+                            <Grid RowSpacing="10">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock
+                                    Grid.Row="0"
+                                    Grid.Column="0"
+                                    x:Uid="ResultRatio"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock
+                                    x:Name="TextBlockCalculatedRatio"
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    Text="-"
+                                    HorizontalAlignment="Right"/>
+
+                                <TextBlock
+                                    x:Name="d"
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    Text=""
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
                     </Border>
                 </Grid>
 
                 <!-- 4. 하단 카드 -->
                 <Border
                     Padding="24, 16"
+                    Margin="0, 0, 0, 24"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     CornerRadius="8">
                     <StackPanel Spacing="10">
                         <TextBlock 
-                    Text="디스플레이 식별 정보"
-                    FontWeight="SemiBold"/>
+                            x:Uid="MonitorIdentifiedInformation"
+                            FontWeight="SemiBold"/>
                         <Grid RowSpacing="6" ColumnSpacing="24">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -358,39 +376,37 @@
                             </Grid.ColumnDefinitions>
 
                             <TextBlock
-                        Grid.Row="0" Grid.Column="0"
-                        Text="Hardware ID"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                Grid.Row="0" Grid.Column="0"
+                                x:Uid="HardwareId"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                             <TextBlock
-                        Grid.Row="0" Grid.Column="1"
-                        x:Name="TextBoxHardwareId"
-                        Text="-"
-                        IsTextSelectionEnabled="True"/>
+                                Grid.Row="0" Grid.Column="1"
+                                x:Name="TextBoxHardwareId"
+                                Text="-"
+                                IsTextSelectionEnabled="True"/>
 
                             <TextBlock
-                        Grid.Row="1" Grid.Column="0"
-                        Text="Instance ID"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                Grid.Row="1" Grid.Column="0"
+                                x:Uid="InstanceId"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                             <TextBlock
-                        Grid.Row="1" Grid.Column="1"
-                        x:Name="TextBoxInstanceId"
-                        Text="-"
-                        IsTextSelectionEnabled="True"/>
+                                Grid.Row="1" Grid.Column="1"
+                                x:Name="TextBoxInstanceId"
+                                Text="-"
+                                IsTextSelectionEnabled="True"/>
 
                             <TextBlock
-                        Grid.Row="2" Grid.Column="0"
-                        Text="Registry Address"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                Grid.Row="2" Grid.Column="0"
+                                x:Uid="RegistryAddress"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                             <TextBlock
-                        Grid.Row="2" Grid.Column="1"
-                        x:Name="TextBoxRegistryAddress"
-                        Text="-"
-                        IsTextSelectionEnabled="True"/>
+                                Grid.Row="2" Grid.Column="1"
+                                x:Name="TextBoxRegistryAddress"
+                                Text="-"
+                                IsTextSelectionEnabled="True"/>
                         </Grid>
                     </StackPanel>
                 </Border>
-
-
             </StackPanel>
         </ScrollViewer>
         <!-- 5. 버튼 및 안내 문구 -->
@@ -406,9 +422,9 @@
             <StackPanel 
                 Grid.Column="0" 
                 Spacing="4">
-                <TextBlock Text="적용 전 확인하세요" FontWeight="SemiBold"/>
+                <TextBlock x:Uid="CheckBeforeApply" FontWeight="SemiBold"/>
                 <TextBlock
-                    Text="선택된 디스플레이의 설정만 변경됩니다. (관리자 권한 필요)"
+                    x:Uid="Needadministrator"
                     FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
@@ -421,14 +437,14 @@
                     x:Name="ButtonApply"
                     Width="120"
                     Height="36"
-                    Content="적용하기"
+                    x:Uid="Apply"
                     Click="OnApplyClick"
                     Style="{StaticResource AccentButtonStyle}"/>
                 <Button
                     x:Name="ButtonRestore"
                     Width="120"
                     Height="36"
-                    Content="되돌리기"
+                    x:Uid="Restore"
                     Click="OnRestoreClick"/>
             </StackPanel>
         </Grid>
