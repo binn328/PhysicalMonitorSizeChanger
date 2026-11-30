@@ -6,6 +6,7 @@ using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace PhysicalMonitorSizeChanger
 {
+    public sealed record MonitorComboItem(DisplayInfo Info, string DisplayLabel);
     /// <summary>
     /// The main content page displayed inside the application window.
     /// Add your UI logic, event handlers, and data binding here.
@@ -20,12 +21,20 @@ namespace PhysicalMonitorSizeChanger
         }
 
         
-        private DisplayInfo? SelectedMonitor => MonitorCombo.SelectedItem as DisplayInfo;
+        private DisplayInfo? SelectedMonitor => (MonitorCombo.SelectedItem as MonitorComboItem)?.Info;
         private void LoadMonitors()
         {
             /* 모니터 정보 목록 불러오기 */
             var monitors = DisplayService.GetDisplayInfos();
-            MonitorCombo.ItemsSource = monitors;
+            string modifiedTag = _res.GetString("State_Modified");
+
+            var items = monitors.Select(m => new MonitorComboItem(
+                m,
+                $"{m.Name} [{m.HardwareId}] ({m.Inches:0.0}\" / {m.WidthCm}×{m.HeightCm}cm)" +
+                (m.IsOverridden ? $" [{modifiedTag}]" : "")
+            )).ToList();
+
+            MonitorCombo.ItemsSource = items;
 
             /* 모니터 있을 때만 활성화 */
             if (monitors.Count > 0)
@@ -80,7 +89,7 @@ namespace PhysicalMonitorSizeChanger
                 sender.Value = Math.Round(newValue);
             }
 
-            DisplayInfo currentMonitor = SelectedMonitor;
+            DisplayInfo? currentMonitor = SelectedMonitor;
             if (currentMonitor is null) return;
 
             SetRightBoxComponents(currentMonitor, sender.Value);
@@ -146,10 +155,23 @@ namespace PhysicalMonitorSizeChanger
 
             if (result is ContentDialogResult.Primary)
             {
-                bool success = DisplayService.ApplyEdid(
-                    currentMonitor.InstanceId, 
-                    targetSize.WidthCm, 
-                    targetSize.HeightCm);
+                string instanceId = currentMonitor.InstanceId;
+                int widthCm = targetSize.WidthCm;
+                int heightCm = targetSize.HeightCm;
+                bool success;
+                SetBusy(true);
+                try
+                {
+                    success = await Task.Run(() => DisplayService.ApplyEdid(
+                        instanceId,
+                        widthCm,
+                        heightCm)
+                    );
+                }
+                finally
+                {
+                    SetBusy(false);
+                }
 
                 if (success)
                 {
@@ -197,7 +219,15 @@ namespace PhysicalMonitorSizeChanger
             if (result is ContentDialogResult.Primary)
             {
                 string instanceId = currentMonitor.InstanceId;
-                bool success = DisplayService.RestoreEdid(instanceId);
+                bool success;
+                SetBusy(true);
+                try
+                {
+                   success = await Task.Run(() => DisplayService.RestoreEdid(instanceId));
+                } finally
+                {
+                    SetBusy(false);
+                }
                 if (success)
                 {
                     var sucessDialog = new ContentDialog
@@ -222,6 +252,16 @@ namespace PhysicalMonitorSizeChanger
                 }
             }
 
+            
+        }
+
+        private void SetBusy(bool isBusy)
+        {
+            MonitorCombo.IsEnabled = !isBusy;
+            NumberBoxTargetInches.IsEnabled = !isBusy;
+            ButtonRefresh.IsEnabled = !isBusy;
+            ButtonApply.IsEnabled = !isBusy && SelectedMonitor is not null;
+            ButtonRestore.IsEnabled = !isBusy && (SelectedMonitor?.IsOverridden ?? false);
             
         }
     }

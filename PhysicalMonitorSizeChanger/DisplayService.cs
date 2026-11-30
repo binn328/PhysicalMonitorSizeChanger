@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using System.Diagnostics;
 using Windows.Win32;
 using Windows.Win32.Graphics.Gdi;
-using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace PhysicalMonitorSizeChanger;
 
@@ -32,19 +31,7 @@ public sealed record DisplayInfo(
     int HeightPx,
     string ratioString,
     bool IsOverridden
-)
-{
-    public string DisplayLabel
-    {
-        get
-        {
-            ResourceLoader _res = new();
-            string modified = _res.GetString("State_Modified");
-            return $"{Name} [{HardwareId}] ({Inches:0.0}\" / {WidthCm}×{HeightCm}cm)" +
-            (IsOverridden ? $" [{modified}]" : ""); ;
-        }
-    }
-}
+);
 
 /// <summary>
 /// 목표 인치 수를 만들기 위한 가로 세로 cm 레코드
@@ -91,7 +78,7 @@ public class DisplayService
             };
 
             // 활성 어댑터에 연결된 모니터 조회
-            for (uint j = 0; PInvoke.EnumDisplayDevices(adapterName, j, ref monitor, 1); j++)
+            for (uint j = 0; PInvoke.EnumDisplayDevices(adapterName, j, ref monitor, PInvoke.EDD_GET_DEVICE_INTERFACE_NAME); j++)
             {
                 // 비활성 모니터면 넘김
                 if (!monitor.StateFlags.HasFlag(DISPLAY_DEVICE_STATE_FLAGS.DISPLAY_DEVICE_ACTIVE)) continue;

@@ -55,11 +55,17 @@
                             Grid.Column="0"
                             MinWidth="300"
                             HorizontalAlignment="Stretch"
-                            DisplayMemberPath="DisplayLabel"
-                            SelectionChanged="OnMonitorChanged"/>
+                            SelectionChanged="OnMonitorChanged">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="local:MonitorComboItem">
+                                    <TextBlock Text="{x:Bind DisplayLabel}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
 
                         <Button
                             Grid.Column="1"
+                            x:Name="ButtonRefresh"
                             x:Uid="Refresh"
                             HorizontalAlignment="Stretch"
                             Click="OnRefreshClick"/>
