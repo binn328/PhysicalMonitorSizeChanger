@@ -2,7 +2,7 @@
 
 # PhysicalMonitorSizeChanger
 
-Windows 레지스트리에 등록된 디스플레이의 **EDID 물리적 크기(cm/mm)**를 안전하게 변경하고 복구하는 **WinUI 3** 데스크톱 유틸리티입니다.
+Windows 레지스트리에 등록된 디스플레이의 **EDID 물리적 크기(cm/mm)** 를 안전하게 변경하고 복구하는 **WinUI 3** 데스크톱 유틸리티입니다.
 
 ---
 
