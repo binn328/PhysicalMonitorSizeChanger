@@ -156,8 +156,26 @@
   <data name="dialogApply_Title" xml:space="preserve">
     <value>Apply changes?</value>
   </data>
-  <data name="dialogFail_Content" xml:space="preserve">
-    <value>Failed to modify the registry. Please run the program as administrator and try again.</value>
+  <data name="dialogFail_AccessDenied" xml:space="preserve">
+    <value>Permission denied to modify the registry. Please run as administrator and try again.</value>
+  </data>
+  <data name="dialogFail_BackupNotFound" xml:space="preserve">
+    <value>Original EDID backup not found. This display may have been modified by another tool.</value>
+  </data>
+  <data name="dialogFail_DisplayNotFound" xml:space="preserve">
+    <value>Could not find the registry entry for the selected display. Please refresh and try again.</value>
+  </data>
+  <data name="dialogFail_InvalidEdid" xml:space="preserve">
+    <value>The display's EDID data is invalid.</value>
+  </data>
+  <data name="dialogFail_RestartFailed" xml:space="preserve">
+    <value>Registry updated, but failed to restart the display. Please reboot or reconnect the display.</value>
+  </data>
+  <data name="dialogFail_Unknown" xml:space="preserve">
+    <value>An unknown error occurred during the operation.</value>
+  </data>
+  <data name="dialogRebootRequired_Content" xml:space="preserve">
+    <value>Settings saved. Please restart your PC to complete applying the changes.</value>
   </data>
   <data name="dialogRestore_Content" xml:space="preserve">
     <value>Restore {0} to its default physical size.</value>
@@ -206,6 +224,9 @@
   </data>
   <data name="Preset.Text" xml:space="preserve">
     <value>Preset</value>
+  </data>
+  <data name="PreserveScale.Content" xml:space="preserve">
+    <value>Keep current display scale</value>
   </data>
   <data name="Preset8.Content" xml:space="preserve">
     <value>8 Inches</value>

@@ -24,6 +24,9 @@ namespace PhysicalMonitorSizeChanger
         private DisplayInfo? SelectedMonitor => (MonitorCombo.SelectedItem as MonitorComboItem)?.Info;
         private void LoadMonitors()
         {
+            /* 기존 선택 모니터 ID 기억 (새로고침/적용 후 선택 유지) */
+            string? previousInstanceId = SelectedMonitor?.InstanceId;
+
             /* 모니터 정보 목록 불러오기 */
             var monitors = DisplayService.GetDisplayInfos();
             string modifiedTag = _res.GetString("State_Modified");
@@ -35,20 +38,27 @@ namespace PhysicalMonitorSizeChanger
             )).ToList();
 
             MonitorCombo.ItemsSource = items;
+            TextBlockDetected.Text = String.Format(_res.GetString("DetectedMonitorCount"), monitors.Count);
 
             /* 모니터 있을 때만 활성화 */
             if (monitors.Count > 0)
             {
                 ButtonApply.IsEnabled = true;
-                MonitorCombo.SelectedIndex = 0;
-                TextBlockDetected.Text = String.Format(_res.GetString("DetectedMonitorCount"), monitors.Count);
+                NumberBoxTargetInches.IsEnabled = true;
+                SetPresetButtonsEnabled(true);
+
+                int targetIndex = previousInstanceId is not null
+                    ? items.FindIndex(item => item.Info.InstanceId == previousInstanceId)
+                    : -1;
+                MonitorCombo.SelectedIndex = targetIndex >= 0 ? targetIndex : 0;
             }
             else
             {
-                TextBlockDetected.Text = String.Format(_res.GetString("DetectedMonitorCount"), monitors.Count);
-                TextBoxMonitorName.Text = _res.GetString("MonitorNotFound");
+                ClearMonitorComponents();
                 ButtonApply.IsEnabled = false;
                 ButtonRestore.IsEnabled = false;
+                NumberBoxTargetInches.IsEnabled = false;
+                SetPresetButtonsEnabled(false);
             }
         }
 
@@ -58,18 +68,22 @@ namespace PhysicalMonitorSizeChanger
             if (monitor is null) return;
 
             ButtonRestore.IsEnabled = monitor.IsOverridden;
+            TextBlockCurrentMonitor.Text = (MonitorCombo.SelectedIndex + 1).ToString();
 
             SetLeftBoxComponents(monitor);
 
             SetBottomBoxComponents(monitor);
 
-            NumberBoxTargetInches.Value = Math.Round(monitor.Inches);
+            double initialInches = monitor.Inches > 0
+                ? Math.Clamp(Math.Round(monitor.Inches), NumberBoxTargetInches.Minimum, NumberBoxTargetInches.Maximum)
+                : 13;
+            NumberBoxTargetInches.Value = initialInches;
             SetRightBoxComponents(monitor, NumberBoxTargetInches.Value);
         }
 
         private void OnPresetClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            if (sender is Button btn && double.TryParse(btn?.Tag.ToString(), out double inches))
+            if (sender is Button btn && double.TryParse(btn.Tag?.ToString(), out double inches))
             {
                 NumberBoxTargetInches.Value = inches;
             }
@@ -104,7 +118,7 @@ namespace PhysicalMonitorSizeChanger
             TextBoxCurrentInches.Text = String.Format(_res.GetString("Inches"), monitor.Inches);
             TextBoxCurrentCm.Text = $"{monitor.WidthCm}cm x {monitor.HeightCm}cm";
             TextBlockCurrentResolution.Text = $"{monitor.WidthPx} x {monitor.HeightPx} px";
-            TextBlockRatio.Text = $"{monitor.ratioString}";
+            TextBlockRatio.Text = $"{monitor.RatioString}";
         }
 
         private void SetRightBoxComponents(DisplayInfo currentMonitor, double targetInches)
@@ -116,7 +130,7 @@ namespace PhysicalMonitorSizeChanger
             TextBlockPreviewInches.Text = String.Format(_res.GetString("Inches"), size.Inches);
             TextBlockPreviewCm.Text = $"{size.WidthCm}cm x {size.HeightCm}cm";
 
-            TextBlockCalculatedRatio.Text = DisplayService.getRatioString(size.WidthCm, size.HeightCm);
+            TextBlockCalculatedRatio.Text = DisplayService.GetRatioString(size.WidthCm, size.HeightCm);
         }
 
         private void SetBottomBoxComponents(DisplayInfo monitor)
@@ -158,14 +172,16 @@ namespace PhysicalMonitorSizeChanger
                 string instanceId = currentMonitor.InstanceId;
                 int widthCm = targetSize.WidthCm;
                 int heightCm = targetSize.HeightCm;
-                bool success;
+                bool preserveScale = CheckBoxPreserveScale.IsChecked == true;
+                DisplayOperationResult opResult;
                 SetBusy(true);
                 try
                 {
-                    success = await Task.Run(() => DisplayService.ApplyEdid(
+                    opResult = await Task.Run(() => DisplayService.ApplyEdid(
                         instanceId,
                         widthCm,
-                        heightCm)
+                        heightCm,
+                        preserveScale)
                     );
                 }
                 finally
@@ -173,27 +189,10 @@ namespace PhysicalMonitorSizeChanger
                     SetBusy(false);
                 }
 
-                if (success)
+                await ShowResultDialogAsync(opResult);
+                if (opResult.IsSuccess || opResult.Status == DisplayOperationStatus.RestartFailed)
                 {
-                    var sucessDialog = new ContentDialog
-                    {
-                        Title = _res.GetString("dialog_Success"),
-                        Content = _res.GetString("dialogSuccess_Content"),
-                        CloseButtonText = _res.GetString("dialog_Ok"),
-                        XamlRoot = this.XamlRoot
-                    };
-                    await sucessDialog.ShowAsync();
                     LoadMonitors();
-                } else
-                {
-                    var errorDialog = new ContentDialog
-                    {
-                        Title = _res.GetString("dialog_Fail"),
-                        Content = _res.GetString("dialogFail_Content"),
-                        CloseButtonText = _res.GetString("dialog_Ok"),
-                        XamlRoot = this.XamlRoot
-                    };
-                    await errorDialog.ShowAsync();
                 }
             }
         }
@@ -219,50 +218,97 @@ namespace PhysicalMonitorSizeChanger
             if (result is ContentDialogResult.Primary)
             {
                 string instanceId = currentMonitor.InstanceId;
-                bool success;
+                bool preserveScale = CheckBoxPreserveScale.IsChecked == true;
+                DisplayOperationResult opResult;
                 SetBusy(true);
                 try
                 {
-                   success = await Task.Run(() => DisplayService.RestoreEdid(instanceId));
+                    opResult = await Task.Run(() => DisplayService.RestoreEdid(instanceId, preserveScale));
                 } finally
                 {
                     SetBusy(false);
                 }
-                if (success)
+
+                await ShowResultDialogAsync(opResult);
+                if (opResult.IsSuccess || opResult.Status == DisplayOperationStatus.RestartFailed)
                 {
-                    var sucessDialog = new ContentDialog
-                    {
-                        Title = _res.GetString("dialog_Success"),
-                        Content = _res.GetString("dialogSuccess_Content"),
-                        CloseButtonText = _res.GetString("dialog_Ok"),
-                        XamlRoot = this.XamlRoot
-                    };
-                    await sucessDialog.ShowAsync();
                     LoadMonitors();
-                } else
-                {
-                    var errorDialog = new ContentDialog
-                    {
-                        Title = _res.GetString("dialog_Fail"),
-                        Content = _res.GetString("dialogFail_Content"),
-                        CloseButtonText = _res.GetString("dialog_Ok"),
-                        XamlRoot = this.XamlRoot
-                    };
-                    await errorDialog.ShowAsync();
                 }
             }
 
             
         }
 
+        private async Task ShowResultDialogAsync(DisplayOperationResult result)
+        {
+            string title = result.IsSuccess
+                ? _res.GetString("dialog_Success")
+                : _res.GetString("dialog_Fail");
+
+            string content = result.Status switch
+            {
+                DisplayOperationStatus.Success => _res.GetString("dialogSuccess_Content"),
+                DisplayOperationStatus.RebootRequired => _res.GetString("dialogRebootRequired_Content"),
+                DisplayOperationStatus.AccessDenied => _res.GetString("dialogFail_AccessDenied"),
+                DisplayOperationStatus.DisplayNotFound => _res.GetString("dialogFail_DisplayNotFound"),
+                DisplayOperationStatus.InvalidEdid => _res.GetString("dialogFail_InvalidEdid"),
+                DisplayOperationStatus.BackupNotFound => _res.GetString("dialogFail_BackupNotFound"),
+                DisplayOperationStatus.RestartFailed => _res.GetString("dialogFail_RestartFailed"),
+                _ => _res.GetString("dialogFail_Unknown")
+            };
+
+            if (!string.IsNullOrWhiteSpace(result.Detail))
+            {
+                content += $"\n{result.Detail}";
+            }
+
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = content,
+                CloseButtonText = _res.GetString("dialog_Ok"),
+                XamlRoot = this.XamlRoot
+            };
+            await dialog.ShowAsync();
+        }
+
+        private void ClearMonitorComponents()
+        {
+            TextBlockState.Text = "";
+            TextBlockCurrentMonitor.Text = "-";
+            TextBoxMonitorName.Text = _res.GetString("MonitorNotFound");
+            TextBoxCurrentInches.Text = "-";
+            TextBoxCurrentCm.Text = "-";
+            TextBlockCurrentResolution.Text = "-";
+            TextBlockRatio.Text = "-";
+
+            TextBlockPreviewInches.Text = "-";
+            TextBlockPreviewCm.Text = "-";
+            TextBlockCalculatedRatio.Text = "-";
+
+            TextBoxHardwareId.Text = "-";
+            TextBoxInstanceId.Text = "-";
+            TextBoxRegistryAddress.Text = "-";
+        }
+
+        private void SetPresetButtonsEnabled(bool isEnabled)
+        {
+            foreach (var btn in PresetGrid.Children.OfType<Button>())
+            {
+                btn.IsEnabled = isEnabled;
+            }
+        }
+
         private void SetBusy(bool isBusy)
         {
+            bool hasMonitor = SelectedMonitor is not null;
             MonitorCombo.IsEnabled = !isBusy;
-            NumberBoxTargetInches.IsEnabled = !isBusy;
+            NumberBoxTargetInches.IsEnabled = !isBusy && hasMonitor;
+            SetPresetButtonsEnabled(!isBusy && hasMonitor);
+            CheckBoxPreserveScale.IsEnabled = !isBusy;
             ButtonRefresh.IsEnabled = !isBusy;
-            ButtonApply.IsEnabled = !isBusy && SelectedMonitor is not null;
+            ButtonApply.IsEnabled = !isBusy && hasMonitor;
             ButtonRestore.IsEnabled = !isBusy && (SelectedMonitor?.IsOverridden ?? false);
-            
         }
     }
 }

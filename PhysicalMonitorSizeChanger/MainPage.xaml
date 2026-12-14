@@ -235,7 +235,7 @@
                                         x:Uid="Preset"
                                         FontSize="13"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                    <Grid ColumnSpacing="8">
+                                    <Grid x:Name="PresetGrid" ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" MinWidth="81"/>
                                             <ColumnDefinition Width="*" MinWidth="81"/>
@@ -347,7 +347,6 @@
                                     HorizontalAlignment="Right"/>
 
                                 <TextBlock
-                                    x:Name="d"
                                     Grid.Row="1"
                                     Grid.Column="0"
                                     Text=""
@@ -433,6 +432,12 @@
                     x:Uid="Needadministrator"
                     FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <CheckBox
+                    x:Name="CheckBoxPreserveScale"
+                    x:Uid="PreserveScale"
+                    IsChecked="True"
+                    Margin="0, 4, 0, 0"
+                    MinHeight="0"/>
             </StackPanel>
             <StackPanel 
                 Grid.Column="1"

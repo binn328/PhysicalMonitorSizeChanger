@@ -9,6 +9,7 @@ namespace PhysicalMonitorSizeChanger.Tests;
 public class DisplayDeviceTest(ITestOutputHelper output)
 {
     [Fact]
+    [Trait("Category", "Hardware")]
     public void PrintAllAdaptersAndMonitors()
     {
         var adapter = new DISPLAY_DEVICEW();

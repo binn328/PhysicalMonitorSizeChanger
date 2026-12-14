@@ -9,6 +9,7 @@ namespace Tests;
 public class StudyRegistry(ITestOutputHelper output)
 {
     [Fact]
+    [Trait("Category", "Hardware")]
     public void DisplayFindTest()
     {
         // 레지스트리 경로 상수
@@ -44,6 +45,7 @@ public class StudyRegistry(ITestOutputHelper output)
                 output.WriteLine($"모니터 문자열: {monitorString}");
                 output.WriteLine($"모니터 키: {monitorKey}");
                 string[] parts = monitorId.Split("#");
+                if (parts.Length < 3) continue;
                 string monitorCode = parts[1];
                 string monitorRegestry = parts[2];
                 output.WriteLine($"모니터 코드: {parts[1]}");
@@ -53,6 +55,7 @@ public class StudyRegistry(ITestOutputHelper output)
                 output.WriteLine($"레지스트리 주소: {regestryAddress}");
 
                 using var hwKey = Registry.LocalMachine.OpenSubKey(regestryAddress);
+                Assert.NotNull(hwKey);
 
                 output.WriteLine(hwKey.ToString());
             }
