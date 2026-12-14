@@ -59,24 +59,27 @@ public static class DisplayScaleService
     /// <summary>
     /// 장치 재시작 후 대상 모니터가 다시 활성화될 때까지 대기한 뒤,
     /// 이전에 저장한 절대 배율 인덱스로 DPI 배율을 복원한다.
+    /// Windows/드라이버가 비동기로 권장 배율을 뒤늦게 덮어쓰는 경우를 막기 위해
+    /// 안정화 구간 동안 주기적으로 재확인하며 복원한다.
     /// </summary>
-    public static bool TryRestoreScale(string displayInstanceId, int savedAbsoluteIndex, int maxWaitMs = 4000)
+    public static bool TryRestoreScale(
+        string displayInstanceId,
+        int savedAbsoluteIndex,
+        int? previousMinScaleRel = null,
+        int maxWaitMs = 4000)
     {
         var sw = Stopwatch.StartNew();
 
         // 1. pnputil 재시작 직후 모니터 경로가 다시 활성화될 때까지 대기
-        Luid adapterId = default;
-        uint sourceId = 0;
         bool found = false;
-
         while (sw.ElapsedMilliseconds < maxWaitMs)
         {
-            if (TryFindDisplaySource(displayInstanceId, out adapterId, out sourceId))
+            if (TryFindDisplaySource(displayInstanceId, out _, out _))
             {
                 found = true;
                 break;
             }
-            Thread.Sleep(150);
+            Thread.Sleep(100);
         }
 
         if (!found)
@@ -85,39 +88,60 @@ public static class DisplayScaleService
             return false;
         }
 
-        // 2. Windows가 새 EDID 기반 권장 배율을 반영할 수 있도록 잠시 안정화 대기
-        Thread.Sleep(400);
+        // 2. Windows가 새 EDID 기반 권장 배율(MinScaleRel)을 반영하고 안정화할 때까지
+        //    최대 3초 동안 250ms 간격으로 확인하며 목표 절대 배율을 유지한다.
+        const int settleWindowMs = 3000;
+        const int pollIntervalMs = 250;
+        var settleSw = Stopwatch.StartNew();
 
-        bool applied = ApplyAbsoluteScaleOnce(displayInstanceId, savedAbsoluteIndex);
+        bool anyApplied = false;
+        bool observedMinChange = false;
+        int stableHits = 0;
 
-        // 3. 일부 드라이버에서 뒤늦게 배율이 재적용되는 경우를 대비해 1회 재확인
-        Thread.Sleep(300);
-        if (TryGetScaleInfo(displayInstanceId, out var verified) && verified.AbsoluteIndex != savedAbsoluteIndex)
+        while (settleSw.ElapsedMilliseconds < settleWindowMs)
         {
-            applied = ApplyAbsoluteScaleOnce(displayInstanceId, savedAbsoluteIndex) || applied;
+            if (TryFindDisplaySource(displayInstanceId, out var adapterId, out uint sourceId)
+                && TryGetSourceDpiScale(adapterId, sourceId, out var current))
+            {
+                if (previousMinScaleRel.HasValue && current.MinScaleRel != previousMinScaleRel.Value)
+                {
+                    observedMinChange = true;
+                }
+
+                int targetRel = CalculateTargetRelativeScale(savedAbsoluteIndex, current.MinScaleRel, current.MaxScaleRel);
+
+                if (current.CurScaleRel != targetRel)
+                {
+                    int status = SetSourceDpiScale(adapterId, sourceId, targetRel);
+                    if (status == 0)
+                    {
+                        anyApplied = true;
+                    }
+                    stableHits = 0;
+                }
+                else
+                {
+                    stableHits++;
+                    // 새 EDID의 권장 배율 변경이 이미 감지되었고, 그 이후 3회(750ms) 연속 목표 배율이 유지되면 조기 종료
+                    if (observedMinChange && stableHits >= 3)
+                    {
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                stableHits = 0;
+            }
+
+            Thread.Sleep(pollIntervalMs);
         }
 
-        return applied;
+        return anyApplied || stableHits > 0;
     }
 
-    private static bool ApplyAbsoluteScaleOnce(string displayInstanceId, int savedAbsoluteIndex)
+    private static int SetSourceDpiScale(Luid adapterId, uint sourceId, int targetRel)
     {
-        if (!TryFindDisplaySource(displayInstanceId, out var adapterId, out uint sourceId))
-        {
-            return false;
-        }
-
-        if (!TryGetSourceDpiScale(adapterId, sourceId, out var current))
-        {
-            return false;
-        }
-
-        int targetRel = CalculateTargetRelativeScale(savedAbsoluteIndex, current.MinScaleRel, current.MaxScaleRel);
-        if (current.CurScaleRel == targetRel)
-        {
-            return true;
-        }
-
         var setPacket = new DisplayConfigSourceDpiScaleSet
         {
             Header = new DisplayConfigDeviceInfoHeader
@@ -134,10 +158,8 @@ public static class DisplayScaleService
         if (status != 0)
         {
             Debug.WriteLine($"배율 복원 API 실패 (Status={status}, TargetRel={targetRel})");
-            return false;
         }
-
-        return true;
+        return status;
     }
 
     private static bool TryGetSourceDpiScale(Luid adapterId, uint sourceId, out DisplayScaleInfo scaleInfo)

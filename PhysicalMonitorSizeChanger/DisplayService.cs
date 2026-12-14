@@ -303,9 +303,9 @@ public class DisplayService
         string edidKeyAddress = $@"{EnumDisplayRoot}\{displayInstanceId}\Device Parameters";
         try
         {
-            /* 0. 배율 유지 옵션이 켜져 있으면 재시작 전 현재 절대 배율 인덱스를 저장 */
-            int? savedScaleIndex = preserveScale && DisplayScaleService.TryGetScaleInfo(displayInstanceId, out var beforeScale)
-                ? beforeScale.AbsoluteIndex
+            /* 0. 배율 유지 옵션이 켜져 있으면 재시작 전 현재 배율 정보를 저장 */
+            DisplayScaleInfo? savedScale = preserveScale && DisplayScaleService.TryGetScaleInfo(displayInstanceId, out var beforeScale)
+                ? beforeScale
                 : null;
 
             /* 1. 해당 모니터의 Device Parameter를 쓰기 가능으로 열기 
@@ -350,7 +350,9 @@ public class DisplayService
             }
 
             /* 5. 수정 사항 반영을 위해 모니터 재시작 → 배율 복원 → 터치 키보드 재시작 */
-            return RestartDisplayAndKeyboard(displayInstanceId, savedScaleIndex);
+            var restartResult = RestartDisplayDevice(displayInstanceId);
+            FinalizeDisplayChange(displayInstanceId, restartResult, savedScale);
+            return restartResult;
         }
         catch (UnauthorizedAccessException e)
         {
@@ -375,9 +377,9 @@ public class DisplayService
         string edidKeyAddress = $@"{EnumDisplayRoot}\{displayInstanceId}\Device Parameters";
         try
         {
-            /* 0. 배율 유지 옵션이 켜져 있으면 재시작 전 현재 절대 배율 인덱스를 저장 */
-            int? savedScaleIndex = preserveScale && DisplayScaleService.TryGetScaleInfo(displayInstanceId, out var beforeScale)
-                ? beforeScale.AbsoluteIndex
+            /* 0. 배율 유지 옵션이 켜져 있으면 재시작 전 현재 배율 정보를 저장 */
+            DisplayScaleInfo? savedScale = preserveScale && DisplayScaleService.TryGetScaleInfo(displayInstanceId, out var beforeScale)
+                ? beforeScale
                 : null;
 
             /* 1. 해당 모니터의 Device Parameter를 쓰기 가능으로 열기 
@@ -400,14 +402,19 @@ public class DisplayService
             }
             edidKey.SetValue("EDID", backupEdid, RegistryValueKind.Binary);
 
-            /* 4. 모니터 드라이버 재시작 → 배율 복원 → 터치키보드 재시작 */
-            var result = RestartDisplayAndKeyboard(displayInstanceId, savedScaleIndex);
+            /* 4. 모니터 드라이버 재시작 (커널이 원본 EDID를 읽어 반영함) */
+            var restartResult = RestartDisplayDevice(displayInstanceId);
 
-            /* 5. 커널 반영 직후 EDID_OVERRIDE 하위 키를 제거하고 원본 EDID를 최종 기록 */
+            /* 5. 커널 반영 직후 EDID_OVERRIDE 하위 키를 제거하고 원본 EDID를 최종 기록
+             *    (가상 디스플레이 드라이버 등은 EDID_OVERRIDE 삭제 시점에 최종 EDID/DPI를
+             *     재평가하므로, 배율 복원은 반드시 키 삭제 이후에 수행한다) */
             edidKey.DeleteSubKeyTree("EDID_OVERRIDE", throwOnMissingSubKey: false);
             edidKey.SetValue("EDID", backupEdid, RegistryValueKind.Binary);
 
-            return result;
+            /* 6. 배율 복원 → 터치키보드 재시작 */
+            FinalizeDisplayChange(displayInstanceId, restartResult, savedScale);
+
+            return restartResult;
         }
         catch (UnauthorizedAccessException e)
         {
@@ -580,17 +587,12 @@ public class DisplayService
     }
 
     /// <summary>
-    /// 디스플레이 드라이버와 터치 키보드 프로세스를 재시작한다.
+    /// pnputil.exe로 해당 디스플레이 장치를 재시작한다.
     /// </summary>
-    /// <param name="displayInstanceId"></param>
-    private static DisplayOperationResult RestartDisplayAndKeyboard(
-        string displayInstanceId,
-        int? savedScaleIndex = null)
+    private static DisplayOperationResult RestartDisplayDevice(string displayInstanceId)
     {
         int exitCode = -1;
-        /* 1. pnputil.exe로 해당 모니터를 껐다켠다.
-         * pnputil.exe 에 넘길 인자는 "DISPLAY\ABC5D23\1&..." 형태여야 한다.
-         */
+        /* pnputil.exe 에 넘길 인자는 "DISPLAY\ABC5D23\1&..." 형태여야 한다. */
         try
         {
             string deviceInstanceAddress = $@"DISPLAY\{displayInstanceId}";
@@ -617,20 +619,38 @@ public class DisplayService
             // 정상 종료가 아님 + 재부팅 필요가 아님
             if (exitCode != 0 && exitCode != 3010)
                 return new DisplayOperationResult(DisplayOperationStatus.RestartFailed, $"pnputil ExitCode: {exitCode}");
-        } 
-        catch (Exception e) 
+        }
+        catch (Exception e)
         {
             Debug.WriteLine($"디스플레이 재시작 중 오류 발생: {e.Message}");
             return new DisplayOperationResult(DisplayOperationStatus.RestartFailed, e.Message);
         }
 
-        /* 2. 장치 재시작이 즉시 반영(exitCode == 0)된 경우, 변경 전 DPI 배율을 복원
+        return exitCode == 3010
+            ? new DisplayOperationResult(DisplayOperationStatus.RebootRequired)
+            : new DisplayOperationResult(DisplayOperationStatus.Success);
+    }
+
+    /// <summary>
+    /// 디스플레이 재시작 후 필요 시 DPI 배율을 복원하고 터치 키보드 프로세스를 재시작한다.
+    /// </summary>
+    private static void FinalizeDisplayChange(
+        string displayInstanceId,
+        DisplayOperationResult restartResult,
+        DisplayScaleInfo? savedScale)
+    {
+        if (!restartResult.IsSuccess) return;
+
+        /* 1. 장치 재시작이 즉시 반영(Success)된 경우, 변경 전 DPI 배율을 복원
          *    (터치 키보드 재시작 전에 배율을 먼저 맞춰야 키보드도 정확한 배율로 다시 뜬다) */
-        if (exitCode == 0 && savedScaleIndex.HasValue)
+        if (restartResult.Status == DisplayOperationStatus.Success && savedScale.HasValue)
         {
             try
             {
-                DisplayScaleService.TryRestoreScale(displayInstanceId, savedScaleIndex.Value);
+                DisplayScaleService.TryRestoreScale(
+                    displayInstanceId,
+                    savedScale.Value.AbsoluteIndex,
+                    savedScale.Value.MinScaleRel);
             }
             catch (Exception e)
             {
@@ -638,8 +658,8 @@ public class DisplayService
             }
         }
 
-        /* 3. Window11 터치 키보드 프로세스(TextInputHost.exe)를 종료시킨다. 
-         * 윈도우가 종료된 프로세스를 즉시 다시 실행시켜, 변경된 설정이 적용된다. */
+        /* 2. Windows 11 터치 키보드 프로세스(TextInputHost.exe)를 종료시킨다.
+         *    윈도우가 종료된 프로세스를 즉시 다시 실행시켜, 변경된 설정이 적용된다. */
         try
         {
             foreach (var process in Process.GetProcessesByName("TextInputHost"))
@@ -648,7 +668,7 @@ public class DisplayService
                 {
                     process.Kill();
                 }
-                catch (Exception e) 
+                catch (Exception e)
                 {
                     Debug.WriteLine($"터치 키보드 프로세스 종료 중 오류 발생: {e.Message}");
                 }
@@ -662,10 +682,6 @@ public class DisplayService
         {
             Debug.WriteLine($"터치 키보드 프로세스 목록 읽어오는 중 오류 발생: {e.Message}");
         }
-
-        return exitCode == 3010
-            ? new DisplayOperationResult(DisplayOperationStatus.RebootRequired)
-            : new DisplayOperationResult(DisplayOperationStatus.Success);
     }
 
     /// <summary>

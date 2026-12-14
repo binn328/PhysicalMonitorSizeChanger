@@ -24,7 +24,7 @@ namespace PhysicalMonitorSizeChanger
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
 
-            AppWindow.SetIcon("Assets/AppIcon.ico");
+            AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
             // 1. 현재 창의 실제 DPI 배율 조회
             double scale = GetWindowScale();
